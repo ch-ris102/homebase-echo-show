@@ -12,13 +12,15 @@ Der Energiefluss wird automatisch aus der ersten Power-Flow-Karte in deinen Dash
 
 ## Kameras
 
-| Feld | Inhalt |
-|---|---|
-| Standbild | Kamera oder Bild mit der letzten Aufnahme, bei Ring `camera.…_last_recording` |
-| Livebild | Kamera mit Livestream, bei Ring `camera.…_live_view` |
-| Bewegung | `binary_sensor` oder `event` für Bewegung |
+| Feld | ring-mqtt | Offizielle Ring-Integration |
+|---|---|---|
+| Standbild | `camera.…_snapshot` | `camera.…_last_recording` |
+| Livebild | selbst angelegte „Generic Camera“ | `camera.…_live_view` |
+| Bewegung | `binary_sensor.…_motion` | `event.…_motion` |
 
-Bei Bewegung wechselt die Kachel auf das Livebild und nach der eingestellten Zeit (Standard 45 s) zurück. Dauerbewegung beendet das Livebild spätestens nach etwa 3 Minuten, um Akku-Kameras zu schonen.
+Bei Bewegung zeigt die Kachel das Livebild für eine feste Dauer (Standard 60 s). Erneute Bewegung verlängert, höchstens auf 3 Minuten, um Akku-Kameras zu schonen.
+
+Die „Generic Camera“ für ring-mqtt wird je Kamera mit „Stream Source“ und „Still Image URL“ aus den Attributen des Info-Sensors angelegt, siehe [Anleitung](https://github.com/tsightler/ring-mqtt/wiki/Video-Streaming).
 
 ## Tasten rechts oben
 

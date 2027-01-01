@@ -27,8 +27,8 @@ const u="unit_of_measurement",S={};const add=(id,state,a={})=>S[id]={entity_id:i
 for(const[k,v,x]of[["d1",1210,"W"],["d2",1130,"W"],["s",690,"W"],["w",240,"W"],["b",310,"W"],["bat",-1900,"W"],["soc",64,"%"],["net",-820,"W"],["h",860,"W"],["e",7.9,"kWh"],["hv",6.2,"kWh"],["hi",1.4,"kWh"],["he",2.3,"kWh"],["pel",3450,"kg"],["sol",46.2,"°C"],["ww",54.5,"°C"]])add("sensor."+k,v,{[u]:x});
 add("weather.x","partlycloudy",{temperature:3.4,humidity:71,wind_speed:9,wind_speed_unit:"km/h",supported_features:3});
 P.forEach((p,i)=>add("camera.c"+i,"idle",{entity_picture:p.replace("data:","data:")}));
-add("binary_sensor.m","off");
-const C=["partlycloudy","sunny","cloudy","rainy","snowy","snowy-rainy","cloudy","clear-night"],t=new Date();t.setMinutes(0,0,0);
+add("binary_sensor.m","off");{const d=(h,m)=>{const t=new Date();t.setHours(h,m,0,0);return t.toISOString()};add("sun.sun","x",{next_rising:d(7,50),next_setting:d(16,20)})}
+const C=["partlycloudy","sunny","cloudy","rainy","snowy","snowy-rainy","partlycloudy","clear-night"],t=new Date();t.setMinutes(0,0,0);
 const F={hourly:C.map((c,i)=>({datetime:new Date(+t+36e5*(i+1)).toISOString(),condition:c,temperature:[4,4,3,2,1,0,0,-1][i],precipitation_probability:[0,0,10,55,60,40,15,0][i]})),
 daily:["partlycloudy","rainy","snowy","cloudy","sunny","partlycloudy"].map((c,i)=>({datetime:new Date(+t+864e5*i).toISOString(),condition:c,temperature:[4,3,0,1,3,5][i],templow:[-1,0,-4,-5,-6,-2][i],precipitation_probability:[20,70,65,15,0,10][i]}))};
 const E=(k)=>({entity:"sensor."+k}),power={type:"custom:homebase-power-flow",roof1:E("d1"),roof2:E("d2"),south:E("s"),west:E("w"),balcony:E("b"),energy_today:E("e"),today:{home_energy:"sensor.hv",import_energy:"sensor.hi",export_energy:"sensor.he"},battery:{power:"sensor.bat",soc:"sensor.soc"},grid:{power:"sensor.net"},home:E("h")};

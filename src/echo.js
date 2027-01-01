@@ -1,5 +1,5 @@
 /* Homebase Echo Show: bildschirmfüllendes Dashboard (ausgelegt auf 15,6 Zoll, 16:9), skaliert sich selbst */
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const SILENCE = "__SILENCE__"; // stille MP3 als Data-URL, wird beim Bauen eingesetzt
 
 const ECHO_W = 1920, ECHO_H = 1080; // Entwurfsgröße; die Höhe wächst mit, wenn mehr Platz ist
@@ -27,14 +27,24 @@ button:focus-visible{outline:4px solid var(--blue);outline-offset:-4px}
 .time{font-size:118px;line-height:1;font-weight:500;font-variant-numeric:tabular-nums}
 .date{font-size:30px;color:var(--t2);margin-top:8px}
 .now{display:flex;align-items:center;gap:22px;margin-right:64px}
-.now ha-icon{--mdc-icon-size:118px}
+.now .wi{width:150px;height:150px}
 .temp{font-size:84px;line-height:1;font-weight:500;white-space:nowrap}
 .cond{font-size:28px;margin-top:8px}.extra{font-size:24px;color:var(--t2);margin-top:4px}
-.fc{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:2px solid var(--line);padding-top:12px}
-.fc>div{text-align:center;font-size:24px;color:var(--t2)}
-.fc ha-icon{--mdc-icon-size:44px;display:block;margin:5px 0}
-.fc b{color:var(--t1);font-weight:600;font-size:28px}.fc .lo{margin-left:8px}
-.fc .rain{color:var(--blue);font-size:22px;min-height:26px}
+.wi{display:block;flex:none}
+.hours{position:relative;border-top:2px solid var(--line);padding-top:14px}
+.hours .row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.hours .row>div{display:flex;flex-direction:column;align-items:center;font-size:22px;color:var(--t2)}
+.hours .wi{width:56px;height:56px;margin:2px 0}
+.hours .curve{display:block;width:100%;height:84px;overflow:visible}
+.hours .curve text{font-size:25px;font-weight:600;fill:var(--t1);text-anchor:middle}
+.rain{font-size:21px;line-height:26px;height:26px;color:#6fb9f5;font-weight:500}
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
+.days>div{display:flex;flex-direction:column;align-items:center;background:#222b35;border-radius:18px;padding:10px 12px 8px;font-size:23px;color:var(--t2)}
+.days>div.today{background:#2a3644;color:var(--t1)}
+.days .wi{width:62px;height:62px}
+.days .tt{display:flex;justify-content:space-between;width:100%;font-size:24px;line-height:1.2}
+.days b{color:var(--t1);font-weight:600}
+.days .range{display:block;width:100%;height:8px;margin:5px 0 4px}
 .heat{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:20px}
 .heat button{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:18px;padding:20px 24px;position:relative;overflow:hidden}
 .heat ha-icon{--mdc-icon-size:58px;color:var(--c)}
@@ -59,14 +69,52 @@ button:focus-visible{outline:4px solid var(--blue);outline-offset:-4px}
 .menu ha-icon{--mdc-icon-size:30px}
 `;
 
-const WEATHER_ICON = {
-  "clear-night": ["mdi:weather-night", "#c5cfe6"], cloudy: ["mdi:weather-cloudy", "#b4bfcb"], fog: ["mdi:weather-fog", "#b4bfcb"],
-  hail: ["mdi:weather-hail", "#8cc4ee"], lightning: ["mdi:weather-lightning", "#f2b632"], "lightning-rainy": ["mdi:weather-lightning-rainy", "#f2b632"],
-  partlycloudy: ["mdi:weather-partly-cloudy", "#f2cf7a"], pouring: ["mdi:weather-pouring", "#4a9fe0"], rainy: ["mdi:weather-rainy", "#6fb4e8"],
-  snowy: ["mdi:weather-snowy", "#e4eef7"], "snowy-rainy": ["mdi:weather-snowy-rainy", "#b9d9f0"], sunny: ["mdi:weather-sunny", "#f2b632"],
-  windy: ["mdi:weather-windy", "#b4bfcb"], "windy-variant": ["mdi:weather-windy-variant", "#b4bfcb"], exceptional: ["mdi:alert-circle-outline", "#ee8434"],
+// Eigene, flächige Wettersymbole (64 x 64) aus Bausteinen; die Farbverläufe stehen einmal in ICON_DEFS.
+const ICON_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="hes-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdf6b"/><stop offset="1" stop-color="#f79a1e"/></linearGradient>
+<linearGradient id="hes-moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3f0dc"/><stop offset="1" stop-color="#b9bfe0"/></linearGradient>
+<linearGradient id="hes-cloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b3c3d4"/></linearGradient>
+<linearGradient id="hes-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b8c8"/><stop offset="1" stop-color="#677a8e"/></linearGradient>
+<linearGradient id="hes-range" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5aaef0"/><stop offset=".5" stop-color="#63cfa0"/><stop offset="1" stop-color="#f4b63a"/></linearGradient>
+<linearGradient id="hes-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4b63a" stop-opacity=".32"/><stop offset="1" stop-color="#f4b63a" stop-opacity="0"/></linearGradient></defs></svg>`;
+const PART = {
+  sun: (x, y, r) => `<g stroke="#f9ad2c" stroke-width="${r * 0.24}" stroke-linecap="round">${Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4, c = Math.cos(a), d = Math.sin(a), n = (v) => v.toFixed(1); return `<path d="M${n(x + c * r * 1.4)} ${n(y + d * r * 1.4)}L${n(x + c * r * 1.78)} ${n(y + d * r * 1.78)}"/>`; }).join("")}</g><circle cx="${x}" cy="${y}" r="${r}" fill="url(#hes-sun)"/>`,
+  moon: (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k})" d="M6-17A18 18 0 1 0 17 8 15 15 0 0 1 6-17z" fill="url(#hes-moon)"/>`,
+  cloud: (x, y, k, fill = "cloud") => `<path transform="translate(${x} ${y}) scale(${k})" d="M11 34a10.5 10.5 0 0 1-.9-20.9A15 15 0 0 1 38.6 9.8 12.2 12.2 0 1 1 41 34z" fill="url(#hes-${fill})"/>`,
+  drops: (xs, len = 8) => `<g stroke="#4fa8ee" stroke-width="3.4" stroke-linecap="round">${xs.map((x, i) => `<path d="M${x} ${46 + (i % 2) * 3}l${-len * 0.35} ${len}"/>`).join("")}</g>`,
+  flakes: (xs) => `<g stroke="#e6f3ff" stroke-width="2.1" stroke-linecap="round">${xs.map((x, i) => { const y = 51 + (i % 2) * 5; return `<path d="M${x - 4} ${y}h8M${x - 2} ${y - 3.5}l4 7M${x + 2} ${y - 3.5}l-4 7"/>`; }).join("")}</g>`,
+  hail: (xs) => xs.map((x, i) => `<circle cx="${x}" cy="${50 + (i % 2) * 6}" r="3" fill="#cfe6fa"/>`).join(""),
+  bolt: () => '<path d="M34 38l-9 13h7l-3 10 11-14h-7l4-9z" fill="#ffc93c"/>',
+  lines: (ys, c) => `<g stroke="${c}" stroke-width="3.6" stroke-linecap="round">${ys.map(([x, y, w]) => `<path d="M${x} ${y}h${w}"/>`).join("")}</g>`,
+  wind: () => '<g fill="none" stroke="#c3d2e0" stroke-width="4" stroke-linecap="round"><path d="M8 26h30a7 7 0 1 0-7-7"/><path d="M8 36h42a7 7 0 1 1-7 7"/><path d="M14 46h16"/></g>',
 };
-const weatherIcon = (c) => { const [i, col] = WEATHER_ICON[c] ?? ["mdi:weather-cloudy-alert", "#b4bfcb"]; return `<ha-icon icon="${i}" style="color:${col}"></ha-icon>`; };
+const ICON = {
+  sunny: () => PART.sun(32, 32, 14), "clear-night": () => PART.moon(32, 33, 1.25),
+  partlycloudy: (n) => (n ? PART.moon(42, 22, 0.8) : PART.sun(41, 23, 10.5)) + PART.cloud(5, 21, 0.95),
+  cloudy: () => PART.cloud(22, 9, 0.72, "dark") + PART.cloud(4, 18, 1),
+  fog: () => PART.cloud(6, 4, 0.98) + PART.lines([[10, 46, 44], [17, 55, 30]], "#b9c8d6"),
+  rainy: () => PART.drops([22, 33, 44]) + PART.cloud(6, 6, 1), pouring: () => PART.drops([17, 27, 37, 47], 12) + PART.cloud(6, 6, 1, "dark"),
+  snowy: () => PART.flakes([19, 32, 45]) + PART.cloud(6, 6, 1), "snowy-rainy": () => PART.drops([21, 43]) + PART.flakes([32]) + PART.cloud(6, 6, 1),
+  hail: () => PART.hail([19, 28, 37, 46]) + PART.cloud(6, 6, 1, "dark"),
+  lightning: () => PART.cloud(6, 6, 1, "dark") + PART.bolt(), "lightning-rainy": () => PART.drops([19, 47]) + PART.cloud(6, 6, 1, "dark") + PART.bolt(),
+  windy: () => PART.wind(), "windy-variant": () => PART.cloud(20, 2, 0.7) + PART.wind(),
+  exceptional: () => '<path d="M32 9 58 54H6z" fill="#ee8434" stroke="#ee8434" stroke-width="4" stroke-linejoin="round"/><path d="M32 25v14M32 46v.5" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
+};
+export const weatherIcon = (condition, night = false) => `<svg class="wi" viewBox="0 0 64 64" aria-hidden="true">${(ICON[condition === "sunny" && night ? "clear-night" : condition] ?? ICON.cloudy)(night)}</svg>`;
+
+/** Liegt der Zeitpunkt (ms) nachts? Auf- und Untergang dürfen von einem anderen Tag sein. */
+export function isNight(t, rising, setting) {
+  const R = Date.parse(rising), S = Date.parse(setting), D = 864e5, mod = (v) => ((v % D) + D) % D;
+  return Number.isNaN(R) || Number.isNaN(S) ? false : mod(t - R) >= mod(S - R);
+}
+/** Weiche Kurve durch die Punkte [[x, y], …] */
+export function smoothPath(p) {
+  return p.map(([x, y], i) => {
+    if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    const [a, b] = p[i - 1], m = (a + x) / 2;
+    return `C${m.toFixed(1)} ${b.toFixed(1)} ${m.toFixed(1)} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join("");
+}
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Zahlenwert eines Sensors oder null */
 export const numeric = (st) => (usable(st) && st.state !== "" && Number.isFinite(Number(st.state)) ? Number(st.state) : null);
@@ -80,16 +128,20 @@ export function findPowerCard(node) {
   return null;
 }
 
-/** Entscheidet, ob eine Kamera live gezeigt wird. mem merkt sich den Verlauf, now in ms, hold in ms. */
+/**
+ * Entscheidet, ob eine Kamera live gezeigt wird: feste Dauer (hold, ms) ab jeder neu erkannten Bewegung.
+ * Wie lange der Melder danach auf „an“ bleibt, spielt keine Rolle. mem merkt sich den Verlauf.
+ */
 export function liveState(mem, st, now, hold) {
   if (usable(st)) {
     const isEvent = st.entity_id?.startsWith("event.");
-    const moved = isEvent
-      ? mem.seen !== undefined && mem.seen !== st.state && now - Date.parse(st.state) < 300e3
-      : st.state === "on";
-    if (moved && !(mem.until > now)) mem.start = now;
-    if (moved && now - mem.start < MAX_LIVE) mem.until = now + hold;
-    mem.seen = st.state;
+    const key = isEvent ? st.state : st.state === "on" ? `on${st.attributes?.lastMotion ?? st.attributes?.lastMotionTime ?? ""}` : "off";
+    const fresh = mem.seen !== undefined && mem.seen !== key && (isEvent ? now - Date.parse(st.state) < 300e3 : key !== "off");
+    if (fresh) {
+      if (!(mem.until > now)) mem.start = now;
+      mem.until = Math.min(now + hold, mem.start + Math.max(hold, MAX_LIVE));
+    }
+    mem.seen = key;
   }
   return mem.until > now;
 }
@@ -107,13 +159,13 @@ export function echoForm() {
   const num = (name, max, unit) => ({ name, selector: { number: { min: 0, max, step: 1, mode: "box", unit_of_measurement: unit } } });
   const labels = {
     weather: "Wetter", entity: "Sensor", max: "Volles Lager (kg)", low: "Warnfarbe unter (%)", name: "Name", snapshot: "Standbild (letzte Aufnahme oder Snapshot)",
-    live: "Livebild", motion: "Bewegung", hold: "Livebild nach Bewegung zeigen", lite: "Sparsame Animation",
+    live: "Livebild", motion: "Bewegung", hold: "Dauer des Livebilds ab Bewegung", lite: "Sparsame Animation",
   };
   const helpers = {
     weather: "Wetter-Entität, z. B. von Weather Fusion.",
     max: "Nur nötig, wenn der Sensor kg liefert statt %.",
     low: "Standard: 20 %.",
-    hold: "Standard: 45 Sekunden nach der letzten Bewegung.",
+    hold: "Standard: 60 Sekunden. Erneute Bewegung verlängert, höchstens auf 3 Minuten.",
     lite: "Empfohlen für den Echo Show. Die Energielinien laufen ruckiger, brauchen aber weniger Leistung.",
     motion: "Bewegungssensor (binary_sensor) oder Ereignis (event).",
   };
@@ -194,11 +246,11 @@ class HomebaseEchoShow extends EchoBase {
     const tile = (key, name, icon, color) => (c[key]?.entity ? `<button class="box" data-heat="${key}" style="--c:${color}"><ha-icon icon="${icon}"></ha-icon><div><div class="n">${name}</div><div class="v">–</div></div>${key === "pellets" ? '<div class="bar" hidden><i></i></div>' : ""}</button>` : "");
     const heat = tile("pellets", "Pelletslager", "mdi:silo", "var(--good)") + tile("solar_thermal", "Solarthermie", "mdi:solar-power-variant", "var(--sun)") + tile("hot_water", "Warmwasser", "mdi:water-thermometer", "var(--warm)");
     const cams = CAMS.filter((k) => c[k]?.snapshot || c[k]?.live);
-    this.shadowRoot.innerHTML = `<style>${ECHO_CSS}</style><div class="wall"><div class="stage">
+    this.shadowRoot.innerHTML = `<style>${ECHO_CSS}</style>${ICON_DEFS}<div class="wall"><div class="stage">
       <div class="power"><div class="hint">Energiefluss wird geladen …</div></div>
       <div class="right">
         <div class="box weather"><div class="top"><div><div class="time"></div><div class="date"></div></div><button class="now"></button></div>
-          <div class="fc hours"></div><div class="fc days"></div>
+          <div class="hours"></div><div class="days"></div>
           <div class="menu"><button data-act="full" aria-label="Vollbild und Wachhalten" aria-pressed="false"><ha-icon icon="mdi:fullscreen"></ha-icon></button><button data-act="menu" aria-label="Home-Assistant-Menü ein- oder ausblenden"><ha-icon icon="mdi:menu"></ha-icon></button></div></div>
         ${heat ? `<div class="heat">${heat}</div>` : '<div class="box hint">Heizungssensoren im Karten-Editor auswählen.</div>'}
         ${cams.length ? `<div class="cams">${cams.map((k, i) => `<button class="cam" data-cam="${k}"><div class="none">Kein Bild</div><img alt="" hidden><div class="live"></div><div class="bar2"><span class="cn">${escapeHtml(c[k].name || `Kamera ${i + 1}`)}</span><span class="tag"></span></div></button>`).join("")}</div>` : '<div class="box hint">Kameras im Karten-Editor auswählen.</div>'}
@@ -263,6 +315,8 @@ class HomebaseEchoShow extends EchoBase {
     stage.style.height = `${wall.clientHeight / s}px`;
     stage.style.transform = `scale(${s})`;
     this._fitPower();
+    const w = this._$(".hours").clientWidth;
+    if (w && Math.abs(w - (this._fcWidth ?? w)) > 2) this._renderForecast();
   }
   _fitPower() {
     const box = this._$(".power"), fit = this._$(".fit");
@@ -327,16 +381,36 @@ class HomebaseEchoShow extends EchoBase {
     if (n === null) return usable(st) ? this._hass.formatEntityState?.(st) ?? st.state : "–";
     return `${n.toLocaleString(this._lang(), { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 1 })} ${st.attributes.unit_of_measurement ?? ""}`.trim();
   }
+  _night(t) {
+    const a = this._hass?.states["sun.sun"]?.attributes;
+    return !!a && isNight(t, a.next_rising, a.next_setting);
+  }
   _renderForecast() {
     const deg = (v) => (v == null ? "–" : `${Math.round(v)}°`);
-    const rain = (e) => (e.precipitation_probability > 0 ? `${Math.round(e.precipitation_probability)} %` : e.precipitation > 0 ? `${e.precipitation.toLocaleString(this._lang(), { maximumFractionDigits: 1 })} mm` : "");
+    const rain = (e) => (e.precipitation_probability >= 5 ? `${Math.round(e.precipitation_probability)} %` : e.precipitation_probability == null && e.precipitation > 0 ? `${e.precipitation.toLocaleString(this._lang(), { maximumFractionDigits: 1 })} mm` : "");
+    const set = (sel, html) => { const el = this._$(sel); if (el) { el.innerHTML = html; el.style.display = html ? "" : "none"; } };
     const now = Date.now();
-    const hours = (this._forecast.hourly ?? []).filter((e) => Date.parse(e.datetime) > now).slice(0, 8);
+    const hours = (this._forecast.hourly ?? []).filter((e) => Date.parse(e.datetime) > now && e.temperature != null).slice(0, 8);
     const days = (this._forecast.daily ?? []).slice(0, 6);
-    const set = (sel, html) => { const el = this._$(sel); if (el) { el.innerHTML = html; el.hidden = !html; el.style.display = html ? "" : "none"; } };
-    set(".hours", hours.map((e) => `<div>${new Date(e.datetime).toLocaleTimeString(this._lang(), { hour: "2-digit", minute: "2-digit" })}${weatherIcon(e.condition)}<b>${deg(e.temperature)}</b><div class="rain">${rain(e)}</div></div>`).join(""));
-    set(".days", days.map((e) => { const d = new Date(e.datetime);
-      return `<div>${d.toDateString() === new Date().toDateString() ? "Heute" : d.toLocaleDateString(this._lang(), { weekday: "short" })}${weatherIcon(e.condition)}<b>${deg(e.temperature)}</b><span class="lo">${deg(e.templow)}</span><div class="rain">${rain(e)}</div></div>`; }).join(""));
+
+    let html = "";
+    if (hours.length > 1) {
+      const ts = hours.map((e) => e.temperature), lo = Math.min(...ts), span = Math.max(4, Math.max(...ts) - lo), W = this._fcWidth = Math.max(0, this._$(".hours").clientWidth || this._$(".weather").clientWidth - 60) || 1000, step = W / hours.length;
+      const p = ts.map((t, i) => [step * (i + 0.5), 74 - ((t - lo) / span) * 36]), line = smoothPath(p);
+      const cell = (f) => `<div class="row">${hours.map((e) => `<div>${f(e)}</div>`).join("")}</div>`;
+      html = cell((e) => `${new Date(e.datetime).toLocaleTimeString(this._lang(), { hour: "2-digit", minute: "2-digit" })}${weatherIcon(e.condition, this._night(Date.parse(e.datetime)))}`)
+        + `<svg class="curve" viewBox="0 0 ${W} 84"><path d="${line}L${p.at(-1)[0]} 84L${p[0][0]} 84z" fill="url(#hes-fill)"/><path d="${line}" fill="none" stroke="#f4b63a" stroke-width="4" stroke-linecap="round"/>${p.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="5.5" fill="#1a2129" stroke="#f4b63a" stroke-width="3.5"/><text x="${x}" y="${y - 15}">${deg(ts[i])}</text>`).join("")}</svg>`
+        + cell((e) => `<div class="rain">${rain(e)}</div>`);
+    }
+    set(".hours", html);
+
+    const all = days.flatMap((e) => [e.temperature, e.templow]).filter((v) => v != null), min = Math.min(...all), range = Math.max(1, Math.max(...all) - min);
+    set(".days", days.map((e) => {
+      const d = new Date(e.datetime), today = d.toDateString() === new Date().toDateString();
+      const a = e.templow == null ? null : ((e.templow - min) / range) * 100, b = ((e.temperature - min) / range) * 100;
+      const bar = a === null ? "" : `<svg class="range" viewBox="0 0 100 8" preserveAspectRatio="none"><rect width="100" height="8" rx="4" fill="#36424f"/><svg x="${a}" width="${Math.max(7, b - a)}" height="8" viewBox="${a} 0 ${Math.max(7, b - a)} 8" preserveAspectRatio="none"><rect width="100" height="8" fill="url(#hes-range)"/></svg></svg>`;
+      return `<div class="${today ? "today" : ""}">${today ? "Heute" : d.toLocaleDateString(this._lang(), { weekday: "short" })}${weatherIcon(e.condition)}<div class="tt"><span>${e.templow == null ? "" : deg(e.templow)}</span><b>${deg(e.temperature)}</b></div>${bar}<div class="rain">${rain(e)}</div></div>`;
+    }).join(""));
   }
 
   // ---- Aktualisieren
@@ -351,7 +425,7 @@ class HomebaseEchoShow extends EchoBase {
       else {
         const a = w.attributes, num = (v, d = 0) => v.toLocaleString(this._lang(), { maximumFractionDigits: d });
         const extra = [a.humidity != null && `${num(a.humidity)} % Feuchte`, a.wind_speed != null && `Wind ${num(a.wind_speed)} ${a.wind_speed_unit ?? ""}`].filter(Boolean).join(" · ");
-        nowEl.innerHTML = `${weatherIcon(w.state)}<div><div class="temp">${a.temperature == null ? "–" : `${num(a.temperature, 1)}°`}</div><div class="cond">${escapeHtml(h.formatEntityState?.(w) ?? w.state)}</div><div class="extra">${escapeHtml(extra)}</div></div>`;
+        nowEl.innerHTML = `${weatherIcon(w.state, this._night(Date.now()))}<div><div class="temp">${a.temperature == null ? "–" : `${num(a.temperature, 1)}°`}</div><div class="cond">${escapeHtml(h.formatEntityState?.(w) ?? w.state)}</div><div class="extra">${escapeHtml(extra)}</div></div>`;
       }
       this._subscribe();
     }
@@ -381,7 +455,7 @@ class HomebaseEchoShow extends EchoBase {
 
   // ---- Kameras: Standbild, bei Bewegung Livebild
   _updateCams() {
-    const h = this._hass, now = Date.now(), hold = (this._cfg.hold ?? 45) * 1000;
+    const h = this._hass, now = Date.now(), hold = (this._cfg.hold ?? 60) * 1000;
     if (!h) return;
     for (const cam of Object.values(this._cams)) {
       const m = cam.cfg.motion && h.states[cam.cfg.motion];

@@ -1,20 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findPowerCard, liveState, fillLevel, echoForm, numeric } from "../src/echo.js";
+import { findPowerCard, liveState, fillLevel, echoForm, numeric, isNight, smoothPath, weatherIcon } from "../src/echo.js";
 test("findet die Power-Flow-Karte in Abschnitten", () => {
   const card = { type: "custom:homebase-power-flow", roof1: { entity: "sensor.a" } };
   assert.equal(findPowerCard({ views: [{ cards: [{ type: "markdown" }] }, { sections: [{ cards: [{ type: "vertical-stack", cards: [card] }] }] }] }), card);
   assert.equal(findPowerCard({ views: [] }), null); assert.equal(findPowerCard(null), null);
 });
-test("Bewegungssensor: live bis hold nach Ende, höchstens 3 Minuten", () => {
-  const m = {}, s = (state) => ({ entity_id: "binary_sensor.b", state });
-  assert.equal(liveState(m, s("off"), 1000, 45e3), false);
-  assert.equal(liveState(m, s("on"), 2000, 45e3), true);
-  assert.equal(liveState(m, s("off"), 46e3, 45e3), true);
-  assert.equal(liveState(m, s("off"), 48e3, 45e3), false);
-  const n = {}; let last = 0;
-  for (let t = 1000; t < 224e3; t += 1000) if (liveState(n, s("on"), t, 45e3)) last = t;
-  assert.ok(last <= 1000 + 180e3 + 45e3);
+test("Bewegungssensor: feste Dauer ab Bewegung, auch wenn er lange auf an bleibt", () => {
+  const m = {}, s = (state, lastMotion) => ({ entity_id: "binary_sensor.b", state, attributes: { lastMotion } });
+  assert.equal(liveState(m, s("off"), 1000, 60e3), false);
+  assert.equal(liveState(m, s("on", 1), 2000, 60e3), true);
+  assert.equal(liveState(m, s("on", 1), 61e3, 60e3), true);
+  assert.equal(liveState(m, s("on", 1), 63e3, 60e3), false);
+  assert.equal(liveState(m, s("on", 2), 64e3, 60e3), true); // neue Bewegung
+  assert.equal(liveState({}, s("on", 1), 1000, 60e3), false); // alter Zustand beim Laden
+  const n = { seen: "off" }; let last = 0;
+  for (let k = 1; k < 400; k++) { if (!liveState(n, s("on", Math.floor(k / 10)), k * 1000, 60e3)) break; last = k; }
+  assert.ok(last <= 181, String(last));
+});
+test("Nacht, Kurve, Symbole", () => {
+  const R = "2027-01-02T06:50:00Z", S = "2027-01-01T15:20:00Z", at = (h) => Date.parse(`2027-01-01T${h}:00Z`);
+  assert.deepEqual(["03:00", "08:00", "15:00", "16:00", "23:00"].map((h) => isNight(at(h), R, S)), [true, false, false, true, true]);
+  assert.equal(isNight(0), false);
+  assert.match(smoothPath([[0, 1], [10, 2]]), /^M0\.0 1\.0C/);
+  for (const c of ["sunny", "clear-night", "partlycloudy", "cloudy", "fog", "rainy", "pouring", "snowy", "snowy-rainy", "hail", "lightning", "lightning-rainy", "windy", "windy-variant", "exceptional", "unbekannt"])
+    assert.ok(!/NaN|undefined/.test(weatherIcon(c, true) + weatherIcon(c)), c);
 });
 test("Ereignis: nur neue Ereignisse lösen aus, nicht das alte beim Laden", () => {
   const t0 = Date.parse("2027-01-01T12:00:00Z"), m = {}, s = (iso) => ({ entity_id: "event.b", state: iso });
