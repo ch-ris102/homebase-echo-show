@@ -22,6 +22,10 @@ Bei Bewegung zeigt die Kachel das Livebild für eine feste Dauer (Standard 60 s)
 
 Die „Generic Camera“ für ring-mqtt wird je Kamera mit „Stream Source“ und „Still Image URL“ aus den Attributen des Info-Sensors angelegt, siehe [Anleitung](https://github.com/tsightler/ring-mqtt/wiki/Video-Streaming).
 
+## Rolloautomatik
+
+Kachel mit Ein/Aus-Schalter für `input_boolean`, `switch` oder `automation`. Für mehrere Automationen einen Helfer vom Typ „Schalter“ anlegen und in jeder Automation als Bedingung prüfen.
+
 ## Tasten rechts oben
 
 - **Vollbild:** Vollbild und Wachhalten über eine stille, endlos laufende MP3. Grüner Punkt = aktiv, nochmals tippen beendet beides. Der Browser verlangt dafür eine Berührung, nach jedem Neuladen ist sie erneut nötig.
