@@ -43,3 +43,35 @@ test("Zahlenwerte", () => {
   for (const state of ["unavailable", "unknown", "", "aus"]) assert.equal(numeric({ state }), null);
   assert.equal(numeric(undefined), null);
 });
+test("Bildschirmsperre wird nach dem Verdecken neu angefordert", async () => {
+  let Card, count = 0, lock;
+  const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  const nav = { wakeLock: { request: async () => { count++; lock = Object.assign(new EventTarget(), { released: false, async release() { this.released = true; this.dispatchEvent(new Event("release")); } }); return lock; } } };
+  const fakes = { document: doc, navigator: nav, window: {}, ResizeObserver: class { disconnect() {} }, customElements: { get() {}, define: (_, c) => { Card = c; } } };
+  const old = Object.fromEntries(Object.keys(fakes).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  for (const [k, value] of Object.entries(fakes)) Object.defineProperty(globalThis, k, { value, configurable: true });
+  const wait = () => new Promise((ok) => setTimeout(ok, 5));
+  const show = async (v) => { doc.visibilityState = v; if (v === "hidden") await lock?.release(); doc.dispatchEvent(new Event("visibilitychange")); await wait(); };
+  try {
+    await import("../src/echo.js?sperre");
+    const card = new Card();
+    card._showAwake = () => {};
+    card.connectedCallback();
+    await show("visible");
+    assert.equal(count, 0); // Wachhalten ist aus
+    card._awake = true;
+    card._audio = { play: async () => {}, pause() {} };
+    card._keepAwake(); card._keepAwake(); await wait();
+    assert.equal(count, 1);
+    await show("hidden");
+    assert.equal(card._lock, null); assert.equal(count, 1);
+    await show("visible");
+    assert.equal(count, 2); assert.ok(card._lock);
+    card.disconnectedCallback(); await wait();
+    assert.ok(lock.released);
+    await show("visible");
+    assert.equal(count, 2);
+  } finally {
+    for (const [k, d] of Object.entries(old)) d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k];
+  }
+});
